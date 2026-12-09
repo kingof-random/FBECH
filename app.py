@@ -92,6 +92,8 @@ def init_auth():
         role TEXT NOT NULL DEFAULT 'member',
         created_at TEXT NOT NULL
     )""")
+    # Prevent duplicate usernames that differ only by letter case.
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username))")
     # Additive migration for databases created by the earlier single-admin version.
     try:
         con.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
@@ -160,7 +162,7 @@ def login():
     username = str(data.get('username', '')).strip()
     password = str(data.get('password', ''))
     con = db()
-    user = con.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
+    user = con.execute('SELECT * FROM users WHERE lower(username)=lower(?)', (username,)).fetchone()
     con.close()
     if not user or not check_password_hash(user['password_hash'], password):
         return jsonify({'error': 'Incorrect username or password'}), 401
