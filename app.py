@@ -551,6 +551,8 @@ def del_revision(rid):
 
 @app.route('/api/meta', methods=['POST'])
 def save_meta():
+    if session.get('role') != 'admin':
+        return jsonify({'error': 'Only the admin can change project settings.'}), 403
     con = db(); data = request.get_json(force=True)
     for k, v in data.items():
         con.execute('INSERT OR REPLACE INTO meta (key,value) VALUES (?,?)', (k, str(v)))
@@ -589,6 +591,8 @@ def uploads(fn):
 
 @app.route('/api/export')
 def export():
+    if session.get('role') != 'admin':
+        return jsonify({'error': 'Only the admin can export a full workspace backup.'}), 403
     con = db()
     data = {
         'meta': get_meta(con),
