@@ -134,6 +134,9 @@ def protect_private_data():
             return jsonify({'error': 'Account is no longer active. Please contact the team admin.'}), 401
         session['username'] = active_user['username']
         session['role'] = active_user['role']
+    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and path.startswith('/api/') and path not in ('/api/login', '/api/register', '/api/logout'):
+        if session.get('role') != 'admin':
+            return jsonify({'error': 'Read-only team access. Only the admin can modify workspace records.'}), 403
     if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and path.startswith('/api/') and path not in ('/api/login', '/api/register'):
         expected = session.get('csrf_token')
         supplied = request.headers.get('X-CSRF-Token', '')
