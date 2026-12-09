@@ -56,9 +56,9 @@
         <div class="search-results" id="searchResults"></div>
       </div>
       <div class="top-actions">
-        <a class="btn ghost" href="/api/export" title="Download JSON backup">Export</a>
+        <a class="btn ghost" id="exportLink" href="/api/export" title="Admin: download JSON backup">Export</a>
         <button class="btn ghost" id="printBtn">Print</button>
-        <div class="userchip"><span class="avatar">FX</span><div><b>FEROX</b><small>Admin</small></div></div><button class="btn ghost" id="logoutBtn" onclick="(async()=>{await fetch('/api/logout',{method:'POST',headers:{'X-CSRF-Token':window.FBECH_CSRF||''}});location.reload();})()">Sign out</button>
+        <div class="userchip"><span class="avatar">FX</span><div><b id="signedInUser">FEROX</b><small id="signedInRole">Team member</small></div></div><button class="btn ghost" id="logoutBtn" onclick="(async()=>{await fetch('/api/logout',{method:'POST',headers:{'X-CSRF-Token':window.FBECH_CSRF||''}});location.reload();})()">Sign out</button>
       </div>
     </header>
     <main class="content" id="view">
