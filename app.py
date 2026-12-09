@@ -87,32 +87,43 @@ def init_auth():
     con.execute("""CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT UNIQUE NOT NULL,
+        email TEXT NOT NULL DEFAULT '',
         password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'member',
         created_at TEXT NOT NULL
     )""")
-    # Bootstrap exactly one initial account when the database has no users.
+    # Additive migration for databases created by the earlier single-admin version.
+    try:
+        con.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+    except Exception:
+        pass
+    try:
+        con.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
+    except Exception:
+        pass
     username = os.environ.get('FBECH_ADMIN_USERNAME', '').strip()
     password = os.environ.get('FBECH_ADMIN_PASSWORD', '')
-    count = con.execute('SELECT COUNT(*) FROM users').fetchone()[0]
-    if count == 0 and username and password:
-        con.execute('INSERT INTO users (username,password_hash,created_at) VALUES (?,?,?)',
-                    (username, generate_password_hash(password), datetime.datetime.now().isoformat(timespec='seconds')))
+    admin = con.execute('SELECT id FROM users WHERE lower(username)=lower(?)', (username,)).fetchone() if username else None
+    if admin:
+        con.execute("UPDATE users SET role='admin' WHERE id=?", (admin['id'],))
+    elif username and password:
+        con.execute('INSERT INTO users (username,email,password_hash,role,created_at) VALUES (?,?,?,?,?)',
+                    (username, '', generate_password_hash(password), 'admin', now()))
     con.commit()
     con.close()
 
 init_auth()
-
 @app.before_request
 def protect_private_data():
     path = request.path
-    public_paths = ('/api/login', '/api/session', '/api/logout')
+    public_paths = ('/api/login', '/api/register', '/api/session', '/api/logout')
     public_rulebook = path.startswith('/api/rules/') or path == '/api/public-rules' or path.startswith('/source/page/') or path in ('/figures.json',)
     if path.startswith('/api/') and path not in public_paths and not public_rulebook:
         if not session.get('user_id'):
             return jsonify({'error': 'Authentication required'}), 401
     if path.startswith('/uploads/') and not session.get('user_id'):
         return jsonify({'error': 'Authentication required'}), 401
-    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and path.startswith('/api/') and path != '/api/login':
+    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and path.startswith('/api/') and path not in ('/api/login', '/api/register'):
         expected = session.get('csrf_token')
         supplied = request.headers.get('X-CSRF-Token', '')
         if not expected or not secrets.compare_digest(expected, supplied):
@@ -122,7 +133,7 @@ def protect_private_data():
 def auth_session():
     if not session.get('user_id'):
         return jsonify({'authenticated': False})
-    return jsonify({'authenticated': True, 'username': session.get('username'),
+    return jsonify({'authenticated': True, 'username': session.get('username'), 'role': session.get('role'),
                     'csrf_token': session.get('csrf_token')})
 
 @app.route('/api/login', methods=['POST'])
@@ -139,9 +150,83 @@ def login():
     session.clear()
     session['user_id'] = user['id']
     session['username'] = user['username']
+    session['role'] = user['role']
     session['csrf_token'] = secrets.token_urlsafe(32)
     session.permanent = True
-    return jsonify({'ok': True, 'username': user['username'], 'csrf_token': session['csrf_token']})
+    return jsonify({'ok': True, 'username': user['username'], 'role': user['role'], 'csrf_token': session['csrf_token']})
+
+@app.route('/api/register', methods=['POST'])
+@limiter.limit('5 per minute')
+def register():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get('username', '')).strip()
+    email = str(data.get('email', '')).strip().lower()
+    password = str(data.get('password', ''))
+    if not re.fullmatch(r'[A-Za-z0-9_.-]{3,32}', username):
+        return jsonify({'error': 'Username must be 3–32 characters using letters, numbers, dot, underscore or hyphen.'}), 400
+    if len(email) > 254 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
+        return jsonify({'error': 'Enter a valid email address.'}), 400
+    if len(password) < 8 or len(password) > 128:
+        return jsonify({'error': 'Password must be between 8 and 128 characters.'}), 400
+    con = db()
+    exists = con.execute('SELECT id FROM users WHERE lower(username)=lower(?)', (username,)).fetchone()
+    if exists:
+        con.close()
+        return jsonify({'error': 'That username is already registered.'}), 409
+    try:
+        con.execute('INSERT INTO users (username,email,password_hash,role,created_at) VALUES (?,?,?,?,?)',
+                    (username, email, generate_password_hash(password), 'member', now()))
+        con.commit()
+    except Exception:
+        con.close()
+        return jsonify({'error': 'Could not create account. Try another username.'}), 409
+    con.close()
+    return jsonify({'ok': True, 'message': 'Account created. You can now sign in.'}), 201
+
+@app.route('/api/admin/users')
+def admin_users():
+    if session.get('role') != 'admin':
+        return jsonify({'error': 'Admin access required'}), 403
+    con = db()
+    users = [dict(r) for r in con.execute('SELECT id,username,email,role,created_at FROM users ORDER BY created_at,username')]
+    con.close()
+    return jsonify(users)
+
+@app.route('/api/admin/users.csv')
+def admin_users_csv():
+    if session.get('role') != 'admin':
+        return jsonify({'error': 'Admin access required'}), 403
+    import csv, io
+    from flask import Response
+    con = db()
+    users = con.execute('SELECT username FROM users ORDER BY username').fetchall()
+    con.close()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['username'])
+    for user in users:
+        writer.writerow([user['username']])
+    return Response(output.getvalue(), mimetype='text/csv',
+                    headers={'Content-Disposition': 'attachment; filename="team_usernames.csv"'})
+
+@app.route('/api/admin/users/<int:user_id>', methods=['DELETE'])
+def admin_delete_user(user_id):
+    if session.get('role') != 'admin':
+        return jsonify({'error': 'Admin access required'}), 403
+    if user_id == session.get('user_id'):
+        return jsonify({'error': 'You cannot remove your own signed-in admin account.'}), 400
+    con = db()
+    target = con.execute('SELECT id,role FROM users WHERE id=?', (user_id,)).fetchone()
+    if not target:
+        con.close()
+        return jsonify({'error': 'Account not found.'}), 404
+    if target['role'] == 'admin':
+        con.close()
+        return jsonify({'error': 'Admin accounts cannot be removed from this screen.'}), 400
+    con.execute('DELETE FROM users WHERE id=?', (user_id,))
+    con.commit()
+    con.close()
+    return jsonify({'ok': True})
 
 @app.route('/api/logout', methods=['POST'])
 def logout():
