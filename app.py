@@ -118,11 +118,20 @@ def protect_private_data():
     path = request.path
     public_paths = ('/api/login', '/api/register', '/api/session', '/api/logout')
     public_rulebook = path.startswith('/api/rules/') or path == '/api/public-rules' or path.startswith('/source/page/') or path in ('/figures.json',)
-    if path.startswith('/api/') and path not in public_paths and not public_rulebook:
+    private_request = (path.startswith('/api/') and path not in public_paths and not public_rulebook) or path.startswith('/uploads/')
+    if private_request:
         if not session.get('user_id'):
             return jsonify({'error': 'Authentication required'}), 401
-    if path.startswith('/uploads/') and not session.get('user_id'):
-        return jsonify({'error': 'Authentication required'}), 401
+        # Check the account on every private request so an admin removal revokes
+        # an already-issued session instead of waiting for its cookie to expire.
+        con = db()
+        active_user = con.execute('SELECT username,role FROM users WHERE id=?', (session['user_id'],)).fetchone()
+        con.close()
+        if not active_user:
+            session.clear()
+            return jsonify({'error': 'Account is no longer active. Please contact the team admin.'}), 401
+        session['username'] = active_user['username']
+        session['role'] = active_user['role']
     if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and path.startswith('/api/') and path not in ('/api/login', '/api/register'):
         expected = session.get('csrf_token')
         supplied = request.headers.get('X-CSRF-Token', '')
@@ -133,7 +142,15 @@ def protect_private_data():
 def auth_session():
     if not session.get('user_id'):
         return jsonify({'authenticated': False})
-    return jsonify({'authenticated': True, 'username': session.get('username'), 'role': session.get('role'),
+    con = db()
+    user = con.execute('SELECT username,role FROM users WHERE id=?', (session['user_id'],)).fetchone()
+    con.close()
+    if not user:
+        session.clear()
+        return jsonify({'authenticated': False})
+    session['username'] = user['username']
+    session['role'] = user['role']
+    return jsonify({'authenticated': True, 'username': user['username'], 'role': user['role'],
                     'csrf_token': session.get('csrf_token')})
 
 @app.route('/api/login', methods=['POST'])
