@@ -56,7 +56,7 @@ function showLogin(message='', username=''){
     <p style="font-size:12px;margin:12px 0 0"><a href="/rulebook" style="color:#ff9b62">Browse the public rulebook without signing in →</a></p>
   </form>`;
   $('#openSignup').onclick=e=>{e.preventDefault();showSignup();};
-  $('#loginForm').onsubmit=async e=>{e.preventDefault();const b=$('#loginForm button');b.disabled=true;b.textContent='Signing in…';try{const r=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#loginUser').value,password:$('#loginPass').value})});window.FBECH_CSRF=r.csrf_token;window.FBECH_ROLE=r.role;await startApp();}catch(err){$('#loginError').textContent=err.message==='401'?'Incorrect username or password':err.message;b.disabled=false;b.textContent='Sign in';}};
+  $('#loginForm').onsubmit=async e=>{e.preventDefault();const b=$('#loginForm button');b.disabled=true;b.textContent='Signing in…';try{const r=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#loginUser').value,password:$('#loginPass').value})});window.FBECH_CSRF=r.csrf_token;window.FBECH_ROLE=r.role;window.FBECH_USERNAME=r.username;await startApp();}catch(err){$('#loginError').textContent=err.message==='401'?'Incorrect username or password':err.message;b.disabled=false;b.textContent='Sign in';}};
 }
 function showSignup(){
   document.querySelector('.app').style.display='none';
@@ -79,6 +79,12 @@ function showSignup(){
 }
 async function startApp(){
   $('#authRoot').style.display='none';document.querySelector('.app').style.display='';
+  const isAdmin=window.FBECH_ROLE==='admin';
+  document.body.classList.toggle('member-readonly',!isAdmin);
+  const roleLabel=$('#signedInRole'); if(roleLabel) roleLabel.textContent=isAdmin?'Admin':'Team member · Read only';
+  const nameLabel=$('#signedInUser'); if(nameLabel) nameLabel.textContent=window.FBECH_USERNAME||'FEROX';
+  const settingsLink=$('[data-route="settings"]'); if(settingsLink) settingsLink.style.display=isAdmin?'':'none';
+  const exportLink=$('#exportLink'); if(exportLink) exportLink.style.display=isAdmin?'':'none';
   await refresh();
   const fr=await fetch('/figures.json');if(fr.ok)(await fr.json()).forEach(f=>FIG_PAGES[f.figure]=f);
   S.treeOpen['B']=true;S.treeOpen['B.3']=true;
@@ -139,6 +145,9 @@ async function router(){
   else if(S.route==='settings') view.innerHTML = renderSettings();
   else if(S.route==='about') view.innerHTML = renderAbout();
   else view.innerHTML = renderDashboard();
+  if(window.FBECH_ROLE!=='admin'){
+    view.insertAdjacentHTML('afterbegin','<div class="card" style="margin-bottom:14px;border-left:3px solid #d18b45"><div class="card-b"><b>Team member · Read-only access</b><div class="tiny muted" style="margin-top:4px">You can view the engineering workspace and records. Only the team admin can add, edit or delete information.</div></div></div>');
+  }
   bindView();
   bindExtra();
   if(S.route==='dashboard') drawRing();
@@ -203,7 +212,7 @@ function closeModal(){ $('#modalRoot').innerHTML=''; }
   try{
     const auth=await api('/api/session');
     if(!auth.authenticated){showLogin();return;}
-    window.FBECH_CSRF=auth.csrf_token;window.FBECH_ROLE=auth.role;
+    window.FBECH_CSRF=auth.csrf_token;window.FBECH_ROLE=auth.role;window.FBECH_USERNAME=auth.username;
     await startApp();
   }catch(e){$('#view').innerHTML='<div class="empty">Unable to connect to F-BECH.<br><small>'+esc(e.message)+'</small></div>';}
 })();
