@@ -54,7 +54,18 @@ function showLogin(message=''){
     <button type="submit" style="width:100%;padding:12px;border:0;border-radius:8px;background:#f06a32;color:#fff;font-weight:800;cursor:pointer">Sign in</button>
     <p style="font-size:12px;margin:18px 0 0"><a href="/rulebook" style="color:#ff9b62">Browse the public rulebook without signing in →</a></p>
   </form>`;
-  $('#loginForm').onsubmit=async e=>{e.preventDefault();const b=$('#loginForm button');b.disabled=true;b.textContent='Signing in…';try{const r=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#loginUser').value,password:$('#loginPass').value})});window.FBECH_CSRF=r.csrf_token;await startApp();}catch(err){$('#loginError').textContent=err.message==='401'?'Incorrect username or password':err.message;b.disabled=false;b.textContent='Sign in';}};
+  root.insertAdjacentHTML('beforeend', `<section style="width:min(420px,calc(100% - 32px));box-sizing:border-box;margin:14px auto 28px;padding:24px 30px;background:#111923;border:1px solid #344252;border-radius:16px;color:#eef3f8">
+    <h2 style="font-size:18px;margin:0 0 7px">New team member? Sign up</h2>
+    <p style="font-size:12px;color:#9eacba;margin:0 0 14px">Email is collected for team reference only. No OTP or email verification.</p>
+    <form id="registerForm">
+      <label style="display:block;margin:10px 0 5px">Username</label><input id="regUser" minlength="3" maxlength="32" required autocomplete="username" style="box-sizing:border-box;width:100%;padding:11px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
+      <label style="display:block;margin:10px 0 5px">Email address</label><input id="regEmail" type="email" maxlength="254" required autocomplete="email" style="box-sizing:border-box;width:100%;padding:11px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
+      <label style="display:block;margin:10px 0 5px">Password (minimum 8 characters)</label><input id="regPass" type="password" minlength="8" maxlength="128" required autocomplete="new-password" style="box-sizing:border-box;width:100%;padding:11px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
+      <p id="registerError" style="color:#ff8c78;min-height:18px;font-size:12px"></p>
+      <button type="submit" style="width:100%;padding:11px;border:0;border-radius:8px;background:#293a4c;color:#fff;font-weight:800;cursor:pointer">Create team account</button>
+    </form></section>`);
+  $('#loginForm').onsubmit=async e=>{e.preventDefault();const b=$('#loginForm button');b.disabled=true;b.textContent='Signing in…';try{const r=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#loginUser').value,password:$('#loginPass').value})});window.FBECH_CSRF=r.csrf_token;window.FBECH_ROLE=r.role;await startApp();}catch(err){$('#loginError').textContent=err.message==='401'?'Incorrect username or password':err.message;b.disabled=false;b.textContent='Sign in';}};
+  $('#registerForm').onsubmit=async e=>{e.preventDefault();const b=$('#registerForm button');b.disabled=true;b.textContent='Creating account…';$('#registerError').textContent='';try{await api('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#regUser').value,email:$('#regEmail').value,password:$('#regPass').value})});$('#loginError').textContent='Account created. You can now sign in.';$('#loginUser').value=$('#regUser').value;$('#loginPass').value='';$('#regPass').value='';}catch(err){$('#registerError').textContent=err.message;}finally{b.disabled=false;b.textContent='Create team account';}};
 }
 async function startApp(){
   $('#authRoot').style.display='none';document.querySelector('.app').style.display='';
@@ -182,7 +193,7 @@ function closeModal(){ $('#modalRoot').innerHTML=''; }
   try{
     const auth=await api('/api/session');
     if(!auth.authenticated){showLogin();return;}
-    window.FBECH_CSRF=auth.csrf_token;
+    window.FBECH_CSRF=auth.csrf_token;window.FBECH_ROLE=auth.role;
     await startApp();
   }catch(e){$('#view').innerHTML='<div class="empty">Unable to connect to F-BECH.<br><small>'+esc(e.message)+'</small></div>';}
 })();
@@ -834,7 +845,8 @@ function renderSettings(){
     <div class="field" style="grid-column:1/-1"><label>Venue</label><input id="m_venue" value="${escAttr(m.venue||'')}"></div>
     <div class="field" style="grid-column:1/-1"><label>Rulebook version</label><input id="m_rulebook" value="${escAttr(m.rulebook||'')}"></div>
     <div class="field" style="grid-column:1/-1"><label>Report disclaimer</label><textarea id="m_note">${esc(m.note||'')}</textarea></div>
-  </div><div style="display:flex;gap:8px"><button class="btn primary" id="saveMeta">Save settings</button><span class="tiny muted" style="align-self:center">Changes are reflected on the next render and in the report header.</span></div></div></div>`;
+  </div><div style="display:flex;gap:8px"><button class="btn primary" id="saveMeta">Save settings</button><span class="tiny muted" style="align-self:center">Changes are reflected on the next render and in the report header.</span></div></div></div>
+  ${window.FBECH_ROLE==='admin'?'<div class="card" style="max-width:900px;margin-top:14px"><div class="card-h"><h3>Team accounts</h3><a class="btn" href="/api/admin/users.csv">Download usernames CSV</a></div><div class="card-b" id="adminUsers"><div class="empty">Loading team accounts…</div></div></div>':''}`;
 }
 
 /* ================= ABOUT ================= */
@@ -881,6 +893,15 @@ function renderAbout(){
   </div>`;
 }
 
+async function loadAdminUsers(){
+  const root=$('#adminUsers'); if(!root) return;
+  try{
+    const users=await api('/api/admin/users');
+    root.innerHTML=users.length?'<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Registered</th><th>Action</th></tr></thead><tbody>'+users.map(u=>'<tr><td><b>'+esc(u.username)+'</b></td><td>'+esc(u.email||'—')+'</td><td>'+esc(u.role)+'</td><td>'+esc(u.created_at||'')+'</td><td>'+(u.role==='member'?'<button class="btn danger" data-userdel="'+u.id+'">Remove</button>':'<span class="tiny muted">Protected</span>')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No accounts registered.</div>';
+    $('[data-userdel]',root).forEach(b=>b.onclick=async()=>{if(!confirm('Remove this team member account?'))return;try{await apiJSON('/api/admin/users/'+b.dataset.userdel,'DELETE',{});toast('Account removed','ok');loadAdminUsers();}catch(e){toast(e.message,'err');}});
+  }catch(e){root.innerHTML='<div class="empty">Unable to load accounts: '+esc(e.message)+'</div>';}
+}
+
 /* ================= MODALS & CRUD ================= */
 function bindExtra(){
   if(S.route==='workspace') bindWorkspace();
@@ -890,6 +911,7 @@ function bindExtra(){
   const ad=$('#addDoc'); if(ad) ad.onclick=()=>openDocModal();
   const ai=$('#addIssue'); if(ai) ai.onclick=()=>openIssueModal();
   const sm=$('#saveMeta'); if(sm) sm.onclick=saveMeta;
+  if(S.route==='settings' && window.FBECH_ROLE==='admin') loadAdminUsers();
   const rs=$('#rpScope'); if(rs) rs.onchange=()=>{ S.reportScope=rs.value; router(); };
   const rp=$('#rpPrint'); if(rp) rp.onclick=()=>window.print();
   const ar=$('#addRev'); if(ar) ar.onclick=addRevision;
