@@ -108,7 +108,7 @@ def init_auth():
         con.execute("UPDATE users SET role='admin' WHERE id=?", (admin['id'],))
     elif username and password:
         con.execute('INSERT INTO users (username,email,password_hash,role,created_at) VALUES (?,?,?,?,?)',
-                    (username, '', generate_password_hash(password), 'admin', now()))
+                    (username, '', generate_password_hash(password), 'admin', datetime.datetime.now().isoformat(timespec='seconds')))
     con.commit()
     con.close()
 
