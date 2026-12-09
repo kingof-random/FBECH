@@ -221,15 +221,15 @@ def admin_users_csv():
     import csv, io
     from flask import Response
     con = db()
-    users = con.execute('SELECT username FROM users ORDER BY username').fetchall()
+    users = con.execute('SELECT username,email FROM users ORDER BY username').fetchall()
     con.close()
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(['username'])
+    writer.writerow(['username', 'email'])
     for user in users:
-        writer.writerow([user['username']])
+        writer.writerow([user['username'], user['email'] or ''])
     return Response(output.getvalue(), mimetype='text/csv',
-                    headers={'Content-Disposition': 'attachment; filename="team_usernames.csv"'})
+                    headers={'Content-Disposition': 'attachment; filename="team_members.csv"'})
 
 @app.route('/api/admin/users/<int:user_id>', methods=['DELETE'])
 def admin_delete_user(user_id):
