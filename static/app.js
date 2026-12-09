@@ -41,31 +41,41 @@ function resultPill(c){
 function toast(msg, kind=''){ const d=document.createElement('div'); d.className='toast '+kind; d.textContent=msg; $('#toastRoot').appendChild(d); setTimeout(()=>{d.style.opacity='0';d.style.transition='.3s';setTimeout(()=>d.remove(),320)},2600); }
 async function api(url, opts){ const r = await fetch(url, opts); if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error || r.status); return r.json(); }
 async function apiJSON(url, method, data){ return api(url, {method, headers:{'Content-Type':'application/json','X-CSRF-Token':window.FBECH_CSRF||''}, body:JSON.stringify(data||{})}); }
-function showLogin(message=''){
+function showLogin(message='', username=''){
   document.querySelector('.app').style.display='none';
   const root=$('#authRoot'); root.style.display='grid';
   root.innerHTML=`<form id="loginForm" style="width:min(420px,calc(100% - 32px));margin:auto;padding:30px;background:#111923;border:1px solid #344252;border-radius:16px;color:#eef3f8;box-shadow:0 20px 70px #0008">
     <div style="color:#ff8748;font-size:12px;font-weight:800;letter-spacing:2px">FEROX / F-BECH</div>
     <h1 style="margin:12px 0 6px;font-size:26px">Engineering workspace</h1>
     <p style="color:#9eacba;margin:0 0 22px">Sign in to access compliance records, evidence and project data.</p>
-    <label style="display:block;margin:12px 0 6px">Username</label><input id="loginUser" autocomplete="username" required style="box-sizing:border-box;width:100%;padding:12px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
+    <label style="display:block;margin:12px 0 6px">Username</label><input id="loginUser" value="${escAttr(username)}" autocomplete="username" required style="box-sizing:border-box;width:100%;padding:12px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
     <label style="display:block;margin:14px 0 6px">Password</label><input id="loginPass" type="password" autocomplete="current-password" required style="box-sizing:border-box;width:100%;padding:12px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
     <p id="loginError" style="color:#ff8c78;min-height:20px;font-size:13px">${esc(message)}</p>
     <button type="submit" style="width:100%;padding:12px;border:0;border-radius:8px;background:#f06a32;color:#fff;font-weight:800;cursor:pointer">Sign in</button>
-    <p style="font-size:12px;margin:18px 0 0"><a href="/rulebook" style="color:#ff9b62">Browse the public rulebook without signing in →</a></p>
+    <p style="font-size:13px;text-align:center;margin:16px 0 0">New team member? <a href="#" id="openSignup" style="color:#ff9b62;font-weight:700">Create an account</a></p>
+    <p style="font-size:12px;margin:12px 0 0"><a href="/rulebook" style="color:#ff9b62">Browse the public rulebook without signing in →</a></p>
   </form>`;
-  root.insertAdjacentHTML('beforeend', `<section style="width:min(420px,calc(100% - 32px));box-sizing:border-box;margin:14px auto 28px;padding:24px 30px;background:#111923;border:1px solid #344252;border-radius:16px;color:#eef3f8">
-    <h2 style="font-size:18px;margin:0 0 7px">New team member? Sign up</h2>
-    <p style="font-size:12px;color:#9eacba;margin:0 0 14px">Email is collected for team reference only. No OTP or email verification.</p>
+  $('#openSignup').onclick=e=>{e.preventDefault();showSignup();};
+  $('#loginForm').onsubmit=async e=>{e.preventDefault();const b=$('#loginForm button');b.disabled=true;b.textContent='Signing in…';try{const r=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#loginUser').value,password:$('#loginPass').value})});window.FBECH_CSRF=r.csrf_token;window.FBECH_ROLE=r.role;await startApp();}catch(err){$('#loginError').textContent=err.message==='401'?'Incorrect username or password':err.message;b.disabled=false;b.textContent='Sign in';}};
+}
+function showSignup(){
+  document.querySelector('.app').style.display='none';
+  const root=$('#authRoot'); root.style.display='grid';
+  root.innerHTML=`<section style="width:min(420px,calc(100% - 32px));box-sizing:border-box;margin:auto;padding:30px;background:#111923;border:1px solid #344252;border-radius:16px;color:#eef3f8;box-shadow:0 20px 70px #0008">
+    <div style="color:#ff8748;font-size:12px;font-weight:800;letter-spacing:2px">FEROX / F-BECH</div>
+    <h1 style="font-size:24px;margin:12px 0 6px">Create team account</h1>
+    <p style="font-size:12px;color:#9eacba;margin:0 0 16px">Email is collected for team reference only. No OTP or verification email.</p>
     <form id="registerForm">
       <label style="display:block;margin:10px 0 5px">Username</label><input id="regUser" minlength="3" maxlength="32" required autocomplete="username" style="box-sizing:border-box;width:100%;padding:11px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
       <label style="display:block;margin:10px 0 5px">Email address</label><input id="regEmail" type="email" maxlength="254" required autocomplete="email" style="box-sizing:border-box;width:100%;padding:11px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
       <label style="display:block;margin:10px 0 5px">Password (minimum 8 characters)</label><input id="regPass" type="password" minlength="8" maxlength="128" required autocomplete="new-password" style="box-sizing:border-box;width:100%;padding:11px;background:#0b1118;color:#fff;border:1px solid #455466;border-radius:8px">
       <p id="registerError" style="color:#ff8c78;min-height:18px;font-size:12px"></p>
-      <button type="submit" style="width:100%;padding:11px;border:0;border-radius:8px;background:#293a4c;color:#fff;font-weight:800;cursor:pointer">Create team account</button>
-    </form></section>`);
-  $('#loginForm').onsubmit=async e=>{e.preventDefault();const b=$('#loginForm button');b.disabled=true;b.textContent='Signing in…';try{const r=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#loginUser').value,password:$('#loginPass').value})});window.FBECH_CSRF=r.csrf_token;window.FBECH_ROLE=r.role;await startApp();}catch(err){$('#loginError').textContent=err.message==='401'?'Incorrect username or password':err.message;b.disabled=false;b.textContent='Sign in';}};
-  $('#registerForm').onsubmit=async e=>{e.preventDefault();const b=$('#registerForm button');b.disabled=true;b.textContent='Creating account…';$('#registerError').textContent='';try{await api('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#regUser').value,email:$('#regEmail').value,password:$('#regPass').value})});$('#loginError').textContent='Account created. You can now sign in.';$('#loginUser').value=$('#regUser').value;$('#loginPass').value='';$('#regPass').value='';}catch(err){$('#registerError').textContent=err.message;}finally{b.disabled=false;b.textContent='Create team account';}};
+      <button type="submit" style="width:100%;padding:11px;border:0;border-radius:8px;background:#f06a32;color:#fff;font-weight:800;cursor:pointer">Create account</button>
+    </form>
+    <p style="font-size:13px;text-align:center;margin:18px 0 0"><a href="#" id="backToLogin" style="color:#ff9b62">← Back to sign in</a></p>
+  </section>`;
+  $('#backToLogin').onclick=e=>{e.preventDefault();showLogin();};
+  $('#registerForm').onsubmit=async e=>{e.preventDefault();const b=$('#registerForm button');b.disabled=true;b.textContent='Creating account…';$('#registerError').textContent='';const username=$('#regUser').value;try{await api('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,email:$('#regEmail').value,password:$('#regPass').value})});showLogin('Account created successfully. Please sign in.',username);}catch(err){$('#registerError').textContent=err.message;}finally{if(document.body.contains(b)){b.disabled=false;b.textContent='Create account';}}};
 }
 async function startApp(){
   $('#authRoot').style.display='none';document.querySelector('.app').style.display='';
