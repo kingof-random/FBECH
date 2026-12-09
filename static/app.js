@@ -865,7 +865,7 @@ function renderSettings(){
     <div class="field" style="grid-column:1/-1"><label>Rulebook version</label><input id="m_rulebook" value="${escAttr(m.rulebook||'')}"></div>
     <div class="field" style="grid-column:1/-1"><label>Report disclaimer</label><textarea id="m_note">${esc(m.note||'')}</textarea></div>
   </div><div style="display:flex;gap:8px"><button class="btn primary" id="saveMeta">Save settings</button><span class="tiny muted" style="align-self:center">Changes are reflected on the next render and in the report header.</span></div></div></div>
-  ${window.FBECH_ROLE==='admin'?'<div class="card" style="max-width:900px;margin-top:14px"><div class="card-h"><h3>Team accounts</h3><a class="btn" href="/api/admin/users.csv">Download usernames CSV</a></div><div class="card-b" id="adminUsers"><div class="empty">Loading team accounts…</div></div></div>':''}`;
+  ${window.FBECH_ROLE==='admin'?'<div class="card" style="max-width:900px;margin-top:14px"><div class="card-h"><h3>Team accounts</h3><a class="btn" href="/api/admin/users.csv">Download members CSV</a></div><div class="card-b" id="adminUsers"><div class="empty">Loading team accounts…</div></div></div>':''}`;
 }
 
 /* ================= ABOUT ================= */
