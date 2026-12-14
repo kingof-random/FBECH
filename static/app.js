@@ -157,8 +157,8 @@ function bindView(){
   // tree toggles
   $$('[data-part]').forEach(el=>el.onclick=()=>{ const p=el.dataset.part; S.treeOpen[p]=!S.treeOpen[p]; const sec=el.closest('.part'); sec.classList.toggle('closed', !S.treeOpen[p]); });
   $$('[data-article]').forEach(el=>el.onclick=()=>{ const a=el.dataset.article; S.treeOpen[a]=!S.treeOpen[a]; const sec=el.closest('.article'); sec.classList.toggle('closed', !S.treeOpen[a]); });
-  $('[data-sec]').forEach(el=>el.onclick=()=>{ S.xrefStack=[]; S.tab='official'; const r=S.ruleById[el.dataset.sec]; if(r){S.treeOpen[r.part]=true;S.treeOpen[r.article]=true;} nav('rule/'+el.dataset.sec); });
-  $('[data-rule-step]').forEach(el=>el.onclick=()=>{
+  $$('[data-sec]').forEach(el=>el.onclick=()=>{ S.xrefStack=[]; S.tab='official'; const r=S.ruleById[el.dataset.sec]; if(r){S.treeOpen[r.part]=true;S.treeOpen[r.article]=true;} nav('rule/'+el.dataset.sec); });
+  $$('[data-rule-step]').forEach(el=>el.onclick=()=>{
     const current=S.params[0]?decodeURIComponent(S.params[0]):'';
     const index=S.rules.findIndex(r=>r.id===current);
     const next=S.rules[index+Number(el.dataset.ruleStep)];
