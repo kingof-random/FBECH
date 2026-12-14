@@ -87,7 +87,6 @@ async function startApp(){
   const exportLink=$('#exportLink'); if(exportLink) exportLink.style.display=isAdmin?'':'none';
   await refresh();
   const fr=await fetch('/figures.json');if(fr.ok)(await fr.json()).forEach(f=>FIG_PAGES[f.figure]=f);
-  S.treeOpen['B']=true;S.treeOpen['B.3']=true;
   if(!window.FBECH_LISTENERS){window.addEventListener('hashchange',router);initSearch();$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');$('#printBtn').onclick=()=>{if(S.route!=='report'){location.hash='#/report';setTimeout(()=>window.print(),500);}else window.print();};window.FBECH_LISTENERS=true;}
   router();
 }
@@ -158,7 +157,15 @@ function bindView(){
   // tree toggles
   $$('[data-part]').forEach(el=>el.onclick=()=>{ const p=el.dataset.part; S.treeOpen[p]=!S.treeOpen[p]; const sec=el.closest('.part'); sec.classList.toggle('closed', !S.treeOpen[p]); });
   $$('[data-article]').forEach(el=>el.onclick=()=>{ const a=el.dataset.article; S.treeOpen[a]=!S.treeOpen[a]; const sec=el.closest('.article'); sec.classList.toggle('closed', !S.treeOpen[a]); });
-  $$('[data-sec]').forEach(el=>el.onclick=()=>{ S.xrefStack=[]; S.tab='official'; nav('rule/'+el.dataset.sec); });
+  $('[data-sec]').forEach(el=>el.onclick=()=>{ S.xrefStack=[]; S.tab='official'; const r=S.ruleById[el.dataset.sec]; if(r){S.treeOpen[r.part]=true;S.treeOpen[r.article]=true;} nav('rule/'+el.dataset.sec); });
+  $('[data-rule-step]').forEach(el=>el.onclick=()=>{
+    const current=S.params[0]?decodeURIComponent(S.params[0]):'';
+    const index=S.rules.findIndex(r=>r.id===current);
+    const next=S.rules[index+Number(el.dataset.ruleStep)];
+    if(!next)return;
+    S.xrefStack=[];S.tab='official';S.treeOpen[next.part]=true;S.treeOpen[next.article]=true;
+    nav('rule/'+next.id);
+  });
   $$('[data-tab]').forEach(el=>el.onclick=()=>{ S.tab=el.dataset.tab; router(); });
   $$('[data-xref]').forEach(el=>el.onclick=()=>{ const id=el.dataset.xref; if(!S.ruleById[id]) return; S.xrefStack.push(id); router(); setTimeout(()=>{const t=document.querySelector('[data-xref-id="'+CSS.escape(id)+'"]'); if(t){const y=t.getBoundingClientRect().top+window.scrollY-110; window.scrollTo({top:y,behavior:'smooth'});}},40); });
   $$('[data-xpop]').forEach(el=>el.onclick=()=>{ S.xrefStack=S.xrefStack.slice(0, Number(el.dataset.xpop)); router(); });
@@ -435,7 +442,12 @@ function ruleDetailHTML(r){
     <div class="tabs">${tabs.map(t=>`<div class="tab ${tab===t.k?'active':''}" data-tab="${t.k}">${t.l}${t.c?`<span class="cnt">${t.c}</span>`:''}</div>`).join('')}</div>
     <div class="rule-body">${ruleTabHTML(r,tab)}</div>
   </div>
-  ${S.xrefStack.map(id=>xrefPanelHTML(id)).join('')}`;
+  ${S.xrefStack.map(id=>xrefPanelHTML(id)).join('')}
+  <div class="rule-stepper" aria-label="Rule navigation">
+    <button class="btn" data-rule-step="-1" ${S.rules.findIndex(x=>x.id===r.id)<=0?'disabled':''}>← Previous</button>
+    <span>${S.rules.findIndex(x=>x.id===r.id)+1} / ${S.rules.length}</span>
+    <button class="btn primary" data-rule-step="1" ${S.rules.findIndex(x=>x.id===r.id)>=S.rules.length-1?'disabled':''}>Next →</button>
+  </div>`;
 }
 function ruleTabHTML(r,tab){
   if(tab==='plain'){
