@@ -175,6 +175,11 @@ table.tbl tr:hover td{background:#fbfcfd}
 .sec .sflag.valid{background:var(--green)}
 .sec .sflag.source{background:#c4b5fd}
 .tree-empty{padding:16px;color:var(--cmuted);font-size:12px}
+/* floating previous / next rule navigation */
+.rule-stepper{position:fixed;right:24px;bottom:24px;z-index:90;display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.96);border:1px solid var(--cline);border-radius:10px;box-shadow:0 8px 28px rgba(15,23,42,.16);backdrop-filter:blur(8px)}
+.rule-stepper span{font-size:11px;font-weight:700;color:var(--cmuted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rule-stepper .btn:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:760px){.rule-stepper{right:12px;bottom:12px;gap:5px;padding:6px 7px}.rule-stepper .btn{padding:7px 9px;font-size:11px}}
 /* rule detail */
 .rule-head{padding:18px 20px 14px;border-bottom:1px solid var(--cline)}
 .rule-title-row{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
